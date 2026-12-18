@@ -211,8 +211,52 @@ getCMSpage <- function(id,
   ## fromJSON() reads a URL directly; simplifyVector = FALSE keeps the JSON
   ## as nested lists, which makes the metadata structure easier to inspect & 
   ## convert to df
-  response <- fromJSON(pageURL, 
-                       simplifyVector = FALSE)
+  # response <- fromJSON(pageURL, 
+  #                      simplifyVector = FALSE)
+  
+  ## ----- NOTE ----- ##
+  ## Repeat runs was producing failures from transiently lost connections to single pages.
+  ## Given the run time, I needed to build in the ability to retry the connection if a 
+  ## single page failed rather than having to rerun the entire thing!
+  
+  ## Retry the request if a transient connection error occurs
+  maxAttempts <- 5L
+  
+  ## Set a loop for those retries:
+  for (attempt in seq_len(maxAttempts)) {
+    
+    ## Same response script but now within a tryCatch for better ERROR HANDLING
+    response <- tryCatch(
+      fromJSON(pageURL, simplifyVector = FALSE),
+      error = function(e) e
+    )
+    
+    ## Successful request; move on
+    if (!inherits(response, "error")) {
+      break
+    }
+    
+    ## But stop after the final attempt because it's more than just a transiently
+    ## lost connection
+    if (attempt == maxAttempts) {
+      stop("CMS API request failed after ", maxAttempts, " attempts.\nURL: ", pageURL,
+        "\nError: ", conditionMessage(response))
+    }
+    
+    ## Create exponential backoff with a little random variation (so it's not the 
+    ## same amount of time in the wait time; from what I read seems like it should
+    ## be staggered so as not to freak out the API)
+    waitTime <- runif(1, min = 2^attempt, max = 2^attempt + 2)
+    
+    ## Alert the user whether quietly or not:
+    warning(
+      "Request failed (attempt ", attempt, " out of ", maxAttempts, "). Retrying in ", round(waitTime, 1), " seconds.\n",
+      conditionMessage(response),
+      call. = FALSE
+    )
+    
+    Sys.sleep(waitTime)
+  }
   
   ## The CMS API response includes the requested rows under "results", so we can
   ## extract that way
@@ -220,8 +264,7 @@ getCMSpage <- function(id,
   ## Error handling; if the response is null:
   if (is.null(response$results)) {
     stop(
-      "The API response did not contain a 'results' element.
-      Check the endpoint and inspect the response for this URL:\n",
+      "The API response did not contain a 'results' element. Check the endpoint and inspect the response for this URL:\n",
       pageURL, "!"
     )
   }
@@ -237,12 +280,14 @@ getCMSpage <- function(id,
 
 getCMSdataset <- function(id, 
                           title, 
-                          pgSize = 1500L) {
+                          pgSize = 1500L,
+                          quietly = FALSE) {
   
   # --- Arguments ------------------------------ #
-  ## id:        identification of requested dataset title
-  ## offset:    tells the JSON query query start location; bake into URL
-  ## pgSize:    tells the max number of rows for the query; CMS currently limits to 1500
+  ## id:        Identification of requested dataset title
+  ## offset:    Tells the JSON query query start location; bake into URL
+  ## pgSize:    Tells the max number of rows for the query; CMS currently limits to 1500
+  ## quietly:   Logical; suppresses status updates
   # -------------------------------------------- #
   
     offset <- 0L       ## Start the offset @ zero so you get first row
@@ -252,8 +297,10 @@ getCMSdataset <- function(id,
     ## Using repeat function in R over for() or while() to loop over each
     ## dataset, adjusting the offset as it goes
     repeat {
-      message(title, ": retrieving page ", pageNum,
+      if(!quietly){
+        message(title, ": retrieving page ", pageNum,
               " (starting at row ", offset + 1L, ")")
+      }
       
       ## Now grab the page, given whatever current id and offset is
       page <- getCMSpage(
@@ -300,8 +347,17 @@ getCMSdataset <- function(id,
 
 # WRAPPER ---------------------------------------------------------------------
 rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
-                   datasetNames = cmsDatasetNames) { 
+                   datasetNames = cmsDatasetNames,
+                   quietly = TRUE,
+                   saveRdata = TRUE) { 
 
+  # --- Arguments ------------------------------ #
+  ## odir:          Output directory for the CSV and/or Rdata files
+  ## datasetNames:  List of dataset names chosen by user
+  ## quietly:       Logical; suppresses status updates
+  ## saveRdata:     Logical option to save as Rdata in addition to individual CSV files
+  # -------------------------------------------- #
+  
   ## If the file directory doesn't already exist, create it:
   if(!dir.exists(odir)) {
     dir.create(odir, showWarnings = FALSE, recursive = TRUE)
@@ -309,12 +365,12 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
     message(odir, " already exists. Skipping dir creation...\n")
   }
 
-## 1. Get the CMS data catalog of dataset names -------------------------------
+## Get the CMS data catalog of dataset names -------------------------------
 
   catalogDF <- grabCatalog(odir = odir, 
                            baseURL = baseURL)
   
-## 2. Find the requested dataset names in the catalog ------------------------
+## Find the requested dataset names in the catalog ------------------------
 ## This is to ensure we can actually grab all the data requested, or to alert
 ## user to need for troubleshooting; uses map() function to enable looping across vector
   datasetMatches <- map(datasetNames, 
@@ -328,11 +384,13 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
   if (length(datasetMatches) == 0L) {
     stop("No dataset titles matched. Check full-CMS-catalog.csv.")
   } else {
-    cat("Found all expected datasets:\n\n")
-    print(datasetNames)
+    if(!quietly){
+      cat("Found all expected datasets:\n\n")
+      print(datasetNames)
+    }
   }
 
-## 3. Download files from JSON endpoint --------------------------------------
+## Download files from JSON endpoint --------------------------------------
 
 ## Recall that what it's doing is retrieve a single page to ensure connection 
 ## then iterating over all rows, 1500 at a time, to create a paginated report. 
@@ -353,13 +411,16 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
       cmsTitle <- metadata$title[[1]]
     
       ## Update user of status
-      message("\nDownloading: ", cmsTitle)
-    
+      if(!quietly) {
+        message("\nDownloading: ", cmsTitle)
+      }
+      
       ## Connect to the page and ensure validity
       dat <- getCMSdataset(
         id = id,
         title = cmsTitle,
-        pgSize = pgSize
+        pgSize = pgSize,
+        quietly = quietly
       )
       
       ## Standardize column names only
@@ -388,8 +449,10 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
         columnsDownloaded = ncol(dat),
         outfile = ofile
       )
-    
-      message("Saved ", nrow(dat), " rows to: ", ofile)
+      
+      if(!quietly) {
+        message("Saved ", nrow(dat), " rows to: ", ofile)
+      }
   }
 
   ## Write to the manifest so we have a log of what was accomplished
@@ -398,18 +461,25 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
   write_csv(manifest, 
             file.path(odir, "cms-retrieval-manifest.csv"))
   
+  ## If the user wants to save the Rdata as well:
+  if(saveRdata){
+    save(cmsData, file = file.path(odir,"cmsInherit.Rdata"))
+  }
+  
   ## Final status messages
   message("\nDone. Files saved in: ", normalizePath(odir))
   ## Print the manifest; final product(s) are in the output files
-  print(manifest)
+  if(!quietly) {
+    print(manifest)
+  }
 
   ## Return the list with all the dataframes
   return(cmsData)
 }
 
 ## Example to run:
-cmsData <- rawCMS()
-str(cmsData)
+# cmsData <- rawCMS()
+# str(cmsData)
 
 ## ------------------------------------------------------------------------- ##
 ## Next step:

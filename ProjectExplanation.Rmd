@@ -1,7 +1,7 @@
 ---
 title: "Developing a Reproducible Computational Pipeline for Hospital-Level Readmissions Analysis Using Routinely-Collected CMS Data"
 author: "Katie Geist"
-date: "14 October 2026"
+date: "17 December 2026"
 output:
   html_document:
     toc: true
@@ -50,7 +50,7 @@ I have developed and evaluated a reproducible `R`-based computational pipeline f
 
 Often hospital readmissions analysis are performed at the patient-level rather than hospital-level, with the intention of preventing patient readmission. However, important implications for a different facet of patient care: hospital funding. Hospital-level readmissions impact Medicare reimbursement under the the federal [Hospital Readmissions Reduction Program (HRRP)](https://www.cms.gov/medicare/quality/value-based-programs/hospital-readmissions), which is intended to incentivize hospital-provided patient care and healthcare quality through reimbursement penalties [@cms_hrrp; @medpac2019]. Two recent, independent studies have found a contrary effect in which the program has resulted in higher 30-day mortality rates, possibly indicative that the program may have inadvertently prioritized keeping patients out of the hospital over patient survival [@puebla_neira2021, @rachoin2024]. Further, other unintended trade-offs may have occurred, including shifts toward hospitals "holding" return patients in the emergency room (@rachoin2024) or outpatient care (@medpac2018_hrrp). 
 
-Thus, hospital-level readmission measures are of interest not only as indicators related to the quality and effectiveness of care, but can have consequences beyond clinical outcomes. Readmission measures may be incorporated into quality measurement, reimbursement, resource allocation, and even health policy. Understanding variation in these measures and the hospital characteristics associated with that variation can therefore provide insight into an aspect of healthcare delivery that has both clinical and policy implications.
+Thus, hospital-level readmission measures are of interest not only as indicators related to the quality and effectiveness of care, but could have consequences beyond clinical outcomes. Readmission measures may be incorporated into quality measurement, reimbursement, resource allocation, and even health policy. Understanding variation in these measures and the hospital characteristics associated with that variation can therefore provide insight into an aspect of healthcare delivery with both clinical and policy implications.
 
 ## Motivation
 
@@ -60,18 +60,29 @@ The project was motivated by an analogous research effort for my current work wi
 
 The goal of this midterm project was to develop a flexible computational workflow. CMS hospital-level aggregates of readmissions are reported annually, by each hospital, and across 6 difference readmission metrics:
 
-1. Pneumonia (PN)
-2. Chronic Obstructive Pulmonary Disease (COPD)
-3. Heart Failure (HF)
-4. Acute Myocardial Infarction (AMI)
-5. Coronary Artery Bypass Graft (CABG)
-6. Total Hip/Knee Arthroplasty (HIP-KNEE)
+```{r, echo = FALSE}
+dict <- tribble(
+  ~Acronym, ~Definition,
+  "HIP-KNEE", "Total Hip/Knee Arthroplasty",
+  "HF", "Heart Failure",
+  "COPD", "Chronic Obstructive Pulmonary Disease",
+  "AMI", "Acute Myocardial Infarction",
+  "CABG", "Coronary Artery Bypass Graft",
+  "PN", "Pneumonia"
+)
+dict %>% 
+  kable(
+    format = "html",
+    caption = "Table 2. Acronyms of medical conditions for which hospital readmissions are tracked.") %>%
+    kable_styling(bootstrap_options = c("hover", full_width = F)
+  )
+```
 
 ### Structure of the Data
 
 Hospitals report metrics to CMS annually under the [Hospital Readmissions Reduction Program (HRRP)](https://www.cms.gov/medicare/quality/value-based-programs/hospital-readmissions) and have been doing so since 2013. Thus, if using the historic data archives (available for the most recent 7 years), data are __temporally-structured__ due to the longitudinal nature of the data. Further, these data are __spatially-structured__ because hospitals exist within counties and states that share underlying population demographics, policies, and occupational and environmental exposures. 
 
-Thus, in order to avoid the inherent temporal structure of historical data to focus on only the spatial structure, I used CMS' API to access these data. By using the current CMS hospital data (i.e., what CMS uses to assess penalties to hospitals). The pipeline was designed to not only investigate patterns in hospital readmission outcomes, but also assess whether those outcomes exhibit spatial autocorrelation to address the remaining likely spatial structure of the data. 
+Thus, in order to avoid the inherent temporal structure of historical data to focus on the spatial structure only, I used CMS' API to access these data. By using the current CMS hospital data (i.e., what CMS uses to assess penalties to hospitals). The pipeline was designed to not only investigate patterns in hospital readmission outcomes, but also assess whether those outcomes exhibit spatial autocorrelation to address the remaining likely spatial structure of the data. 
 
 ### Processing & Analytical Pipeline
 
@@ -260,6 +271,8 @@ dict %>%
 
 7. `tidyNjoin` - which fully wraps all functions into a single source function. One of key arguments of `tidyNjoin` is whether the user has CSV files that they wish to call or if they are using a `cmsData` list from `rawCMS()`.
 
+
+
 ### A Note on Testing
 
 Currently, this module is not testable end-to-end. I am actively working on it, and all code is available in my [GitHub repo](https://github.com/ksgeist/CMS-hospital-ingest). I am giving you Part 1's code as part of the submission for testing since it works correctly end-to-end. But I just put the second module up on the repo so you can see that too, if interested.
@@ -267,6 +280,24 @@ Currently, this module is not testable end-to-end. I am actively working on it, 
 ### Final Thoughts
 
 Preparing these data is the worst part. The file formats are unfortunately variable and the footnotes and small numbers suppression create artifacts. That said, once the ingestion is complete and functioning end-to-end with user tests of flexibility, we should be in a much easier place to move forward with spatial regression and modeling. Cleaning and processing always takes the longest!
+
+### Shiny
+```CMS-Hospital-App/
+│
+├── app.R
+│
+├── R/
+│   ├── cms_backend.R
+│   ├── mod_data_selection.R
+│   ├── mod_measure_selection.R
+│   ├── mod_field_selection.R
+│   └── mod_results.R
+│
+└── data/
+    └── ...
+```
+
+
 
 # References
 
