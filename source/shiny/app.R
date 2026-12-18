@@ -21,11 +21,20 @@ pacman::p_load(tidyverse,
 
 ## Source application modules ------------------------------------------------
 source("../backend/retrieveCMShospitalAPI.R")
+source("../backend/cleanJoinCMS.R")
+
+
+
 
 # source("source/shiny/dataSelectionUI.R")
 source("dataSelectionUI.R")
 # source("source/shiny/dataSelectionServer.R")
 source("dataSelectionServer.R")
+
+# source("source/shiny/dataCleaningUI.R")
+source("dataCleaningUI.R")
+# source("source/shiny/dataCleaningServer.R")
+source("dataCleaningServer.R")
 
 # source("R/mod_measure_selection.R")
 # source("R/mod_field_selection.R")
@@ -53,6 +62,13 @@ ui <- fluidPage(
       hr(),
 
 ## SECTION 2 -----------------------------------------------------------------
+      ## Time to clean the data!
+      dataCleaningUI("data"),
+
+      hr(),
+
+
+## SECTION 3 -----------------------------------------------------------------
 
       h4("Data Configuration"),
       

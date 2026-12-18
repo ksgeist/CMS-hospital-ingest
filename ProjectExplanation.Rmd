@@ -282,21 +282,47 @@ Currently, this module is not testable end-to-end. I am actively working on it, 
 Preparing these data is the worst part. The file formats are unfortunately variable and the footnotes and small numbers suppression create artifacts. That said, once the ingestion is complete and functioning end-to-end with user tests of flexibility, we should be in a much easier place to move forward with spatial regression and modeling. Cleaning and processing always takes the longest!
 
 ### Shiny
-```CMS-Hospital-App/
+```
+CMS-Hospital-Data/
 │
-├── app.R
+├── data/
+│   ├── raw/
+│   │   ├── Hospital General Information.csv
+│   │   ├── Hospital Readmissions Reduction Program.csv
+│   │   └── ...
+│   │
+│   └── processed/
 │
-├── R/
-│   ├── cms_backend.R
-│   ├── mod_data_selection.R
-│   ├── mod_measure_selection.R
-│   ├── mod_field_selection.R
-│   └── mod_results.R
+├── source/
+│   ├── R/
+│   │   ├── retrieveCMShospitalAPI.R
+│   │   ├── cleanJoinCMS.R
+│   │   └── ...
+│   │
+│   └── shiny/
+│       ├── app.R
+│       ├── dataSelectionUI.R
+│       ├── dataSelectionServer.R
+│       ├── dataCleaningUI.R
+│       └── dataCleaningServer.R
 │
-└── data/
-    └── ...
+├── .gitignore
+├── README.md
+└── CMS-Hospital-Data.Rproj
 ```
 
+## Future Implementation Ideas
+
+1. Cancellation: how I would implement it
+For a production-quality interface, I recommend running retrieval in a separate R process rather than directly inside the Shiny observer.
+
+A background process gives us three things:
+1. Shiny remains responsive while retrieval runs.
+2. The user can click Cancel Retrieval at any point.
+3. Shiny can terminate the background process, rather than waiting for the synchronous API call to finish.
+I would use callr for the background R process. We can have it write progress events to a small status file, which Shiny reads while the process runs. The cancellation button terminates that process.
+
+There is one practical consideration: cancellation may leave some CSVs from datasets already completed. We should preserve those completed files, but avoid treating a cancelled run as a successful complete retrieval. The manifest should clearly distinguish a completed run from an interrupted one.
 
 
 # References

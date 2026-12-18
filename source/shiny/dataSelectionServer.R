@@ -1,84 +1,9 @@
-# 
-# dataSelectionServer <- function(id, demo1, loadTrigger) {
-#   
-#   moduleServer(id, function(input, output, session) {
-#     
-#     # Store the raw CMS datasets
-#     cmsData <- reactiveVal(NULL)
-#     
-#     # Store the currently selected datasets
-#     selectedDatasets <- reactive({
-#       input$datasets
-#     })
-#     
-#     # Load CMS data when requested
-#     observeEvent(loadTrigger(), {
-#       
-#       req(loadTrigger())
-#       
-#       selected <- input$datasets
-#       
-#       cmsData_loaded <- rawCMS(
-#         datasetNames = selected,
-#         quietly = FALSE
-#       )
-#       
-#       cmsData(cmsData_loaded)
-#       
-#       updateSelectizeInput(
-#         session = session,
-#         inputId = "datasets",
-#         choices = names(cmsData_loaded),
-#         selected = character(0),
-#         server = TRUE
-#       )
-#       
-#     })
-#     
-#     # Apply Demo 1 configuration
-#     observeEvent(demo1(), {
-#       
-#       req(!is.null(cmsData()))
-#       
-#       if (isTRUE(demo1())) {
-#         
-#         demoDatasets <- intersect(
-#           demo1_config$datasets,
-#           names(cmsData())
-#         )
-#         
-#         updateSelectizeInput(
-#           session,
-#           "datasets",
-#           selected = demoDatasets
-#         )
-#         
-#       } else {
-#         
-#         updateSelectizeInput(
-#           session,
-#           "datasets",
-#           selected = character(0)
-#         )
-#         
-#       }
-#       
-#     }, ignoreInit = TRUE)
-#     
-#     # Return data and selections to the parent app
-#     return(list(
-#       cmsData = reactive(cmsData()),
-#       selectedDatasets = selectedDatasets
-#     ))
-#     
-#   })
-# }
-
 
 dataSelectionServer <- function(id, demo1) {
   
   moduleServer(id, function(input, output, session) {
     
+    #### Have to set the reactive values first
     ## Store the retrieved CMS datasets
     cmsData <- reactiveVal(NULL)
     
@@ -90,7 +15,6 @@ dataSelectionServer <- function(id, demo1) {
       selected = character(0),
       server = TRUE
     )
-    
     
     ## Enable retrieval only when at least one dataset is selected
     # observe({

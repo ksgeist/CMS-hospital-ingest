@@ -147,8 +147,7 @@ loadCMS <- function(cmsInherit = NULL,
   }
     
   ## Inheritance takes precedence --------------------------------------------
-  if(cmsInherit) {
-      ## ERROR HANDLING: Validate the supplied data
+  if (!is.null(cmsInherit)) {      ## ERROR HANDLING: Validate the supplied data
       if (!is.list(cmsInherit) || length(cmsInherit) == 0L ||
           !all(map_lgl(cmsInherit, is.data.frame))) {
         stop("`cmsInherit` was empty or not a list. It must be a non-empty list of dataframes.")
@@ -231,6 +230,13 @@ loadCMS <- function(cmsInherit = NULL,
                       count(col, expected, actual, sort = TRUE)
               )
             }
+            
+            ## Standardize the dataset names:
+            ## Strip off the -hospital.csv from the end of each file name
+            filename <- gsub("-hospital\\.csv$|.csv$", "", files$file[f])
+            ## Replace the hyphens with _
+            filename <- gsub("-", "_", filename)
+            
         ## Build a list of the tables:
         cmsData[[filename]] <- dat
       }
@@ -239,47 +245,46 @@ loadCMS <- function(cmsInherit = NULL,
   ## COMMON PREPARATION -------------------------------------------------------
     ## Ensure footnote columns are character
     cmsData <- map(cmsData, ~ .x %>%
-                     mutate(across(
-                       matches("footnote$"),
-                       as.character
-                     )))
+                     mutate(across(matches("footnote$"), as.character)))
   
     ## Normalize missing-value tokens in character columns
     cmsData <- map(cmsData, ~ .x %>%
                     mutate(across(where(is.character), ~ {
                       missingValues <- str_to_lower(cmsMissings)
                        if_else(!is.na(.x) & str_to_lower(str_trim(.x)) %in% missingValues,
-                          NA_character_, .x) } ))
-                   )
+                          NA_character_, .x) } )))
+    
     ## Drop the cols2drop
-    cmsData <- cmsData %>% select(-any_of(cols2drop))
-
-    ## Standardize the dataset names:
-      ## Strip off the -hospital.csv from the end of each file name
-      filename <- gsub("-hospital\\.csv$|.csv$", "", files$file[f])
-      ## Replace the hyphens with _
-      filename <- gsub("-", "_", filename)
+    # cmsData <- cmsData %>% select(-any_of(cols2drop))
+    cmsData <- map(cmsData, ~ .x %>% select(-any_of(cols2drop)))
+    
+    ## Further standardize the names of the datasets in the list (so they are 
+    ## the same whichever ingestion path used)
+    names(cmsData) <- names(cmsData) %>%
+      standardizeTitle() %>%
+      str_replace_all("\\s+", "_")
+    
+    ## If any table other than "hospital_general_information" table, remove the
+    ## geo fields:
+    cmsData <- imap(cmsData, function(dat, df) { ## using index map so it applies to
+      ## both each element in the list as well as the position of the list (for surgical replacement)
+      dat <- dat %>%
+        select(-any_of(cols2drop))
+      
+      ## For any of the dataframes in the list except hosp gen info
+      if (df != "hospital_general_information") {
+        dat <- dat %>%
+          select(-any_of(geoFields))
+      }
+      
+      dat ## return at that index position for surgical replacement
+    })
           
-    ## If any table other than "hospital_general_information" table, remove the geo fields:
-      if(filename != "hospital_general_information") {
-          dat <- dat %>% 
-            select(-any_of(geoFields))
-        }
-          ## Assign the filename to dat and throw into the global env
-          #  assign(filename, dat)
-        
-
-        }
-      ## If not importing data (importCSV == FALSE)
-      } else {
-
-    }
-
   return(cmsData)
 }
 
 ## Test
-# loadCMS(importCSV = T, cmsDataInherit = F, quietly = F)
+# loadCMS(cmsInherit = NULL, quietly = F)
 
 ## 3. Minimally clean datsets for missing and suppressed values -------------- 
 ## Normalize known missing-value tokens while preserving suppression as a
@@ -1157,80 +1162,80 @@ demo1_config <- list(
   #   stop("You must supply both CMS load arguments, `importCSV` and `cmsDataInherit`.")
   # } 
   
-  quietly <- F
-
-  ## Load data or inherit cmsData ---------------------------------------------
-  cmsData <- loadCMS(importCSV = T, 
-                      cmsDataInherit = F, 
-                      quietly = F)
-
-  ## Assign to global environment
-  # assign("cmsData", cmsData, envir = .GlobalEnv)
-  
-  
-  ## Call cmsClean on the data -----------------------------------------------
-  ## Now call cmsClean, which also does the footnote tidying and corrections:
-  cmsClean <- map(cmsData, cleanCMS)
-
-  if (!quietly) {
-    message(
-      "Cleaned ", length(cmsClean), " CMS datasets."
-    )
-  }
-  
-  ## Expose available measures to user for selection -------------------------
-  availableMeasures <- getAvailableMeasures(dataList = cmsClean)
-  ## Assign to global environment
-  # assign("availableMeasures", availableMeasures, envir = .GlobalEnv)
-  
-  ## Retain desired columns --------------------------------------------------
-  # dat <-  cleanCMS(data) %>% 
-  #   select(-any_of(cols2drop)) %>%
-  #   ## Ensure that facility id is always character
-  #   mutate(
-  #     across(all_of(id), as.character),
-  #     ## And same for the measure columns
-  #     across(all_of(measureColumn), as.character)
-  #   )
-  # 
-  
-
-  ## Pivot the long-format tables --------------------------------------------
-  
-  ## Identify the long-format candidates
-  longCandidates <- idLongTables(cmsClean)
-  ## Ideally - we'd need a way to override this and add to this list from UI
-  
-  ## Now loop through each of these (1) pivot the long-form tables then (2)
-  ## surgically replace them in the cmsClean dataset list
-  for(d in seq_along(longCandidates)) {
-    if(!quietly) {
-      print(paste0("Pivoting table:  ", longCandidates[d], "..."))
-    }
-      ## Then run pivoting function
-      new <- pivotMeasures(data = cmsClean[[longCandidates[d]]])
-      ## Surgical replacement:
-      cmsClean[[longCandidates[d]]] <- new
-  }
-
-
-  ## Drop high missingness/low variance columns ------------------------------
-  cmsCleanMore <- map(cmsClean, 
-                      removeHiMissingness_LoVariance,maxMissing = 0.6)
-
-  ## Separate cleaned datasets from screening reports
-  cmsClean <- map(cmsCleanMore, "data")
-  cmsScreening <- map(cmsCleanMore, "screening")
-  
-  ## Expose available fields to user for selection ---------------------------
-  availableFields <- getAvailableFields(dataList = cmsClean)
-
-  # return(cmsClean)
-# }
-
-# cmsClean <- tidyNjoin(importCSV = T, cmsDataInherit = F, quietly = F)
-
-cmsCleanMore$data
+#   quietly <- F
+# 
+#   ## Load data or inherit cmsData ---------------------------------------------
+#   cmsData <- loadCMS(importCSV = T, 
+#                       cmsDataInherit = F, 
+#                       quietly = F)
+# 
+#   ## Assign to global environment
+#   # assign("cmsData", cmsData, envir = .GlobalEnv)
+#   
+#   
+#   ## Call cmsClean on the data -----------------------------------------------
+#   ## Now call cmsClean, which also does the footnote tidying and corrections:
+#   cmsClean <- map(cmsData, cleanCMS)
+# 
+#   if (!quietly) {
+#     message(
+#       "Cleaned ", length(cmsClean), " CMS datasets."
+#     )
+#   }
+#   
+#   ## Expose available measures to user for selection -------------------------
+#   availableMeasures <- getAvailableMeasures(dataList = cmsClean)
+#   ## Assign to global environment
+#   # assign("availableMeasures", availableMeasures, envir = .GlobalEnv)
+#   
+#   ## Retain desired columns --------------------------------------------------
+#   # dat <-  cleanCMS(data) %>% 
+#   #   select(-any_of(cols2drop)) %>%
+#   #   ## Ensure that facility id is always character
+#   #   mutate(
+#   #     across(all_of(id), as.character),
+#   #     ## And same for the measure columns
+#   #     across(all_of(measureColumn), as.character)
+#   #   )
+#   # 
+#   
+# 
+#   ## Pivot the long-format tables --------------------------------------------
+#   
+#   ## Identify the long-format candidates
+#   longCandidates <- idLongTables(cmsClean)
+#   ## Ideally - we'd need a way to override this and add to this list from UI
+#   
+#   ## Now loop through each of these (1) pivot the long-form tables then (2)
+#   ## surgically replace them in the cmsClean dataset list
+#   for(d in seq_along(longCandidates)) {
+#     if(!quietly) {
+#       print(paste0("Pivoting table:  ", longCandidates[d], "..."))
+#     }
+#       ## Then run pivoting function
+#       new <- pivotMeasures(data = cmsClean[[longCandidates[d]]])
+#       ## Surgical replacement:
+#       cmsClean[[longCandidates[d]]] <- new
+#   }
+# 
+# 
+#   ## Drop high missingness/low variance columns ------------------------------
+#   cmsCleanMore <- map(cmsClean, 
+#                       removeHiMissingness_LoVariance,maxMissing = 0.6)
+# 
+#   ## Separate cleaned datasets from screening reports
+#   cmsClean <- map(cmsCleanMore, "data")
+#   cmsScreening <- map(cmsCleanMore, "screening")
+#   
+#   ## Expose available fields to user for selection ---------------------------
+#   availableFields <- getAvailableFields(dataList = cmsClean)
+# 
+#   # return(cmsClean)
+# # }
+# 
+# # cmsClean <- tidyNjoin(importCSV = T, cmsDataInherit = F, quietly = F)
+# 
+# cmsCleanMore$data
 
 
 # source("cleanJoinCMS.R")

@@ -1,3 +1,11 @@
+# Special additions:
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+.DS_Store
+.Rproj.user
+
 # History files
 .Rhistory
 .Rapp.history
@@ -48,3 +56,4 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
