@@ -1,0 +1,4 @@
+requestedTitle,cmsTitle,id,retrievalDate,rowsDownloaded,columnsDownloaded,outfile
+Hospital General Information,Hospital General Information,xubh-q36u,2026-12-18,5435,38,/Users/ksg/GitHub/CMS-hospital-ingest/source/shiny/rawHospitalCMS_files/hospital-general-information.csv
+Hospital Readmissions Reduction Program,Hospital Readmissions Reduction Program,9n3s-kdb3,2026-12-18,18330,12,/Users/ksg/GitHub/CMS-hospital-ingest/source/shiny/rawHospitalCMS_files/hospital-readmissions-reduction-program.csv
+Medicare Spending Per Beneficiary - Hospital,Medicare Spending Per Beneficiary - Hospital,rrqw-56er,2026-12-18,4623,14,/Users/ksg/GitHub/CMS-hospital-ingest/source/shiny/rawHospitalCMS_files/medicare-spending-per-beneficiary-hospital.csv

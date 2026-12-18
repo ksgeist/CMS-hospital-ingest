@@ -52,10 +52,16 @@ pgSize <- 1500L
 ## occasionally changes titles or reorganizes datasets. The script searches
 ## the live catalog and reports any requested titles it cannot match.
 
+## REQUIRED datasets:
+cmsRequiredDatasets <- c(
+  "Hospital General Information",
+  "Hospital Readmissions Reduction Program"
+)
+
 ## Function will have an override to allow you to change the names of titles, if
 ## needed for a given year.
 cmsDatasetNames <- c(
-  "Hospital General Information",
+#  "Hospital General Information",  ## required!
   "Healthcare Associated Infections - Hospital",
   # "Payment and Value of Care - Hospital",  ## older name from previous work
   "Outpatient Imaging Efficiency - Hospital",
@@ -65,7 +71,7 @@ cmsDatasetNames <- c(
   "Unplanned Hospital Visits - Hospital",
   "Patient-Reported Outcomes - Hospital",
   "Patient survey (HCAHPS) - Hospital",
-  "Hospital Readmissions Reduction Program",
+  # "Hospital Readmissions Reduction Program", ## required!
   "Maternal Health - Hospital",
   "Medicare Spending Per Beneficiary - Hospital",
   "Hospital Value-Based Purchasing (HVBP) - Safety",	
@@ -349,13 +355,15 @@ getCMSdataset <- function(id,
 rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
                    datasetNames = cmsDatasetNames,
                    quietly = TRUE,
-                   saveRdata = TRUE) { 
+                   saveRdata = TRUE,
+                   progress = NULL) { 
 
   # --- Arguments ------------------------------ #
   ## odir:          Output directory for the CSV and/or Rdata files
   ## datasetNames:  List of dataset names chosen by user
   ## quietly:       Logical; suppresses status updates
   ## saveRdata:     Logical option to save as Rdata in addition to individual CSV files
+  ## progress:      Shiny-only implementation of a progress bar calculation
   # -------------------------------------------- #
   
   ## If the file directory doesn't already exist, create it:
@@ -365,6 +373,10 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
     message(odir, " already exists. Skipping dir creation...\n")
   }
 
+## Reconcile the datasetNames to download ----------------------------------
+  datasetNames <- unique(c(cmsRequiredDatasets, datasetNames))
+  ## Remember: 2 required datasets, plus whatever the user selects
+  
 ## Get the CMS data catalog of dataset names -------------------------------
 
   catalogDF <- grabCatalog(odir = odir, 
@@ -439,6 +451,16 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
       ## Add the dataset to the cmsData list:
       cmsData[[cmsTitle]] <- dat
       
+      ## Report progress after completing this dataset (for Shiny); simple calc
+      ## that uses the number of datasets as the denominator to update progress 
+      ## for the user; NEVER QUIET
+      if (!is.null(progress)) {
+        progress(
+          completed = length(cmsData),
+          total = length(datasetMatches),
+          detail = paste0("Completed ", cmsTitle, " (", nrow(dat), " rows)"))
+      }
+      
       ## And then we also want to write a manifest of everything that was done:
       manifest[[length(manifest) + 1L]] <- tibble(
         requestedTitle = requestedTitle,
@@ -478,7 +500,7 @@ rawCMS <- function(odir = file.path(getwd(), "rawHospitalCMS_files"),
 }
 
 ## Example to run:
-# cmsData <- rawCMS()
+# cmsData <- rawCMS(quietly=F)
 # str(cmsData)
 
 ## ------------------------------------------------------------------------- ##

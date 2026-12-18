@@ -15,10 +15,13 @@ if (!requireNamespace("pacman", quietly = TRUE)) { install.packages("pacman") }
 
 ## Load the packages needed
 pacman::p_load(tidyverse,
-               shiny
+               shiny,
+               shinyjs
 )
 
-## Source application modules
+## Source application modules ------------------------------------------------
+source("../backend/retrieveCMShospitalAPI.R")
+
 # source("source/shiny/dataSelectionUI.R")
 source("dataSelectionUI.R")
 # source("source/shiny/dataSelectionServer.R")
@@ -31,13 +34,26 @@ source("dataSelectionServer.R")
 
 ui <- fluidPage(
   
-  titlePanel("CMS Hospital Data Preparation"),
+  ## Declare shinyjs (needed for interactive toggles and exposures)
+  useShinyjs(),
   
+  ## Set title
+  titlePanel("CMS Hospital Readmissions Data Ingestion & Preparation"),
+  
+  ## Set sidebar
   sidebarLayout(
     
     sidebarPanel(
       width = 3,
       
+## SECTION 1 -----------------------------------------------------------------
+      ## Start with the data selection; which datasets does the user want?
+      dataSelectionUI("data"),
+      
+      hr(),
+
+## SECTION 2 -----------------------------------------------------------------
+
       h4("Data Configuration"),
       
       checkboxInput(
@@ -53,11 +69,9 @@ ui <- fluidPage(
       ),
       
       hr(),
-      
-      dataSelectionUI("data"),
-      
-      hr(),
-      
+
+## SECTION 3 -----------------------------------------------------------------
+
       sliderInput(
         inputId = "maxMissing",
         label = "Maximum allowable missingness (%)",
@@ -101,12 +115,16 @@ ui <- fluidPage(
 
 server <- function(input, output, session) {
   
-    # Data Selection Module
+    ## Dataset selection module:
     dataSelection <- dataSelectionServer(
-      id = "data",
-      demo1 = reactive(input$demo1),
-      loadTrigger = reactive(input$load_data)
+      id = "data"
     )
+    # # Data Selection Module
+    # dataSelection <- dataSelectionServer(
+    #   id = "data",
+    #   demo1 = reactive(input$demo1)
+    #   # loadTrigger = reactive(input$load_data)
+    # )
     
     # Access the returned reactive values:
     # dataSelection$cmsData()
