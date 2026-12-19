@@ -70,7 +70,7 @@ The application is built in `R` and uses Shiny to provide an interactive interfa
 
 **Note:** The application expects its project files and directory structure to remain intact. Run it from the project directory rather than opening individual `R` scripts independently.
 
-Opening the project is easy. Navigate to **source/shiny/** and look for `CMS-hospital-ingest.Rproj`. Double-clicking it to open will open it by default in `RStudio`. If it does not for any reason, you can right-click and "Open with".
+Opening the project is easy. Navigate to **source/shiny/** and look for `shiny.Rproj`. Double-clicking it to open will open it by default in `RStudio`. If it does not for any reason, you can right-click and "Open with".
 
 ### 4. Run the Application in RStudio
 
@@ -141,7 +141,7 @@ CMS-hospital-ingest/
 │
 ├── .gitignore
 ├── README.md
-└── CMS-Hospital-Ingest.Rproj
+└── shiny.Rproj
 ```
 
 ## Troubleshooting
