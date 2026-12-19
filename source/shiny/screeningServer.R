@@ -268,7 +268,7 @@ screeningServer <- function(id, cmsData) {
           paste0(
             "Export completed successfully.\n\n",
             "Datasets exported: ", length(selected), "\n",
-            "Output directory: ", normalizePath(outputDir), "\n\n",
+            "Output directory: ", normalizePath(odir), "\n\n",
             "Files:\n",
             paste(exportedFiles, collapse = "\n")
           ) )
