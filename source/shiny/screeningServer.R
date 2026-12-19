@@ -24,11 +24,10 @@ screeningServer <- function(id, cmsData) {
         ## Retrieve pivoted datasets
         dataList <- cmsData()
         
-        ## Make sure the pivoted datasets exist, if not have them back up
-        validate(
-          need(!is.null(dataList) && length(dataList) > 0,
-            "No pivoted datasets are available. Complete the pivoting step first.")
-        )
+        ## Make sure the pivoted datasets exist, if not have the user back up
+        if (is.null(dataList) || length(dataList) == 0) {
+          stop("No pivoted datasets are available. Complete the pivoting step first.")
+        }
         
         ## Keep only wide-format data frames; if any long-format ("measure_name") still exist, they 
         ## need to be excluded
@@ -72,16 +71,33 @@ screeningServer <- function(id, cmsData) {
         ## Alerts to the user:
         showNotification("Variable screening completed.",
           type = "message")
+    #   }, error = function(e) {
+    #     ## ERROR HANDLING
+    #     showNotification(
+    #       paste("Screening failed:", conditionMessage(e)),
+    #       type = "error",
+    #       duration = NULL
+    #     )
+    #   })
+    # }, ignoreInit = TRUE) ## wait for the click!
       }, error = function(e) {
-        ## ERROR HANDLING
+        
+        errorCall <- conditionCall(e)
+        
         showNotification(
-          paste("Screening failed:", conditionMessage(e)),
+          paste0(
+            "Screening failed: ", conditionMessage(e),
+            "\nFunction: ",
+            if (is.null(errorCall)) "Unknown" else deparse(errorCall)
+          ),
           type = "error",
           duration = NULL
         )
+        
       })
-    }, ignoreInit = TRUE) ## wait for the click!
-    
+      }, ignoreInit = TRUE) ## wait for the click!
+      
+        
     
     ## Display screening results ---------------------------------------------
     ## These are the screening results, which shows what's flagged for removal

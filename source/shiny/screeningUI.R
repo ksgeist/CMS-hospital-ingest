@@ -39,7 +39,6 @@ screeningUI <- function(id) {
       max = 1,
       value = 0.30,
       step = 0.05
-      #post = "%"
     ),
     
     ## Create an action button for the screening to commence
