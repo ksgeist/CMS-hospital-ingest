@@ -241,7 +241,7 @@ screeningServer <- function(id, cmsData) {
         }
         
         ## Create output directory if needed
-        odir <- file.path("data", "processed")
+        odir <- file.path("..", "..", "data", "processed")
         if (!dir.exists(odir)) {
           dir.create(odir, recursive = TRUE)
         }
