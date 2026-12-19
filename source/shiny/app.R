@@ -16,31 +16,44 @@ if (!requireNamespace("pacman", quietly = TRUE)) { install.packages("pacman") }
 ## Load the packages needed
 pacman::p_load(tidyverse,
                shiny,
-               shinyjs
+               shinyjs,
+               here,
+               shinyFiles,
+               purrr,
+               snakecase
+)
+
+## Establish project paths
+projectRoot <- normalizePath(
+  file.path(here(), "..", ".."),  ## 2 levels up from current dir
+  winslash = "/",
+  mustWork = TRUE
+)
+
+## Set an explicit data directory that resolves for every user who installs/forks
+## the application
+datadir <- file.path(projectRoot, "data", "raw")
+
+## Create data directory if it doesn't exist (silently)
+dir.create(
+  datadir,
+  recursive = TRUE,
+  showWarnings = FALSE
 )
 
 ## Source application modules ------------------------------------------------
 source("../backend/retrieveCMShospitalAPI.R")
-source("../backend/cleanJoinCMS.R")
-
-
-
-
-# source("source/shiny/dataSelectionUI.R")
+source("../backend/tidyNjoin.R")
 source("dataSelectionUI.R")
-# source("source/shiny/dataSelectionServer.R")
 source("dataSelectionServer.R")
-
-# source("source/shiny/dataCleaningUI.R")
 source("dataCleaningUI.R")
-# source("source/shiny/dataCleaningServer.R")
 source("dataCleaningServer.R")
+source("readmissionsUI.R")
+source("readmissionsServer.R")
+source("screeningUI.R")
+source("screeningServer.R")
 
-# source("R/mod_measure_selection.R")
-# source("R/mod_field_selection.R")
-# source("R/mod_results.R")
-# source("R/cms_backend.R") # Data loading happens only in response to user action
-
+## UI Layout -----------------------------------------------------------------
 ui <- fluidPage(
   
   ## Declare shinyjs (needed for interactive toggles and exposures)
@@ -49,103 +62,66 @@ ui <- fluidPage(
   ## Set title
   titlePanel("CMS Hospital Readmissions Data Ingestion & Preparation"),
   
-  ## Set sidebar
-  sidebarLayout(
-    
-    sidebarPanel(
-      width = 3,
+  ## Opting for horizontal panels right now:
+  tabsetPanel(
       
-## SECTION 1 -----------------------------------------------------------------
-      ## Start with the data selection; which datasets does the user want?
-      dataSelectionUI("data"),
-      
-      hr(),
-
-## SECTION 2 -----------------------------------------------------------------
-      ## Time to clean the data!
-      dataCleaningUI("data"),
-
-      hr(),
-
-
-## SECTION 3 -----------------------------------------------------------------
-
-      h4("Data Configuration"),
-      
-      checkboxInput(
-        inputId = "demo1",
-        label = "Use Demo 1 configuration",
-        value = FALSE
+      ## Handles API retrieval
+      tabPanel(
+        "Data Retrieval",
+        dataSelectionUI("data")
       ),
       
-      actionButton(
-        inputId = "load_data",
-        label = "Load CMS Data",
-        class = "btn-primary"
-      ),
-      
-      hr(),
-
-## SECTION 3 -----------------------------------------------------------------
-
-      sliderInput(
-        inputId = "maxMissing",
-        label = "Maximum allowable missingness (%)",
-        min = 0,
-        max = 100,
-        value = 30,
-        step = 5
-      ),
-      
-      actionButton(
-        inputId = "prepare_data",
-        label = "Prepare Selected Data",
-        class = "btn-success"
-      )
-    ),
-    
-    mainPanel(
-      width = 9,
-      
-      tabsetPanel(
-        
-        tabPanel(
-          "Datasets",
-          uiOutput("measure_selection_ui")
-        ),
-        
-        tabPanel(
-          "Fields",
-          uiOutput("field_selection_ui")
-        ),
-        
-        tabPanel(
-          "Results",
-          uiOutput("results_ui")
+      ## Handles cleaning and pivoting long-format tables
+      tabPanel(
+        "Data Cleaning & Pivoting",
+        dataCleaningUI(
+          id = "cleaning",
+          datadir = datadir
         )
-        
+      ),
+      
+      ## Handles selection & formatting of the readmissions outcomes
+      tabPanel(
+        "Readmissions Outcomes",
+        readmissionsUI("readmissions")
+      ),
+      
+      ## Handles screening for zero variance and high missingness + variable selection
+      tabPanel(
+        "Screen & Select Variables",
+        screeningUI("screening")
       )
     )
-  )
 )
+
+# Server side ----------------------------------------------------------------
 
 server <- function(input, output, session) {
   
-    ## Dataset selection module:
-    dataSelection <- dataSelectionServer(
-      id = "data"
-    )
-    # # Data Selection Module
-    # dataSelection <- dataSelectionServer(
-    #   id = "data",
-    #   demo1 = reactive(input$demo1)
-    #   # loadTrigger = reactive(input$load_data)
-    # )
+  ## Dataset retrieval module
+  dataSelection <- dataSelectionServer(
+    id = "data",
+    datadir = datadir
+  )
     
-    # Access the returned reactive values:
-    # dataSelection$cmsData()
-    # dataSelection$selectedDatasets()
-    
+  ## Data cleaning & pivoting module
+  dataCleaning <- dataCleaningServer(
+    id = "cleaning",
+    retrievedData = dataSelection$cmsData,
+    datadir = datadir
+  )
+   
+  ## Readmissions outcome module 
+  readmissions <- readmissionsServer(
+    id = "readmissions",
+    cmsData = dataCleaning$cmsData
+  )
+  
+  ## Screening & variable selection module
+  screening <- screeningServer(
+    id = "screening",
+    cmsData = dataCleaning$cmsPivoted
+  )
 }
 
 shinyApp(ui = ui, server = server)

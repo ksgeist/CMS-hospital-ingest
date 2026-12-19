@@ -1,5 +1,21 @@
+## -------------------------------------------------------------------------- ##
+## Author:     K.S. Geist
+## Date:       17 December 2026
+## Purpose:    Backend server script for the data selection module
+## TO RUN:
+#### REQUIRES `App.R`: shinyApp(ui = ui, server = server)
 
-dataSelectionServer <- function(id, demo1) {
+## DEVELOPER NOTES:
+#### Takes as input user selection of CMS datasets from a predefined set available
+#    in `retrieveCMShospitalAPI.R` as object `cmsDatasetNames`
+#### Calls rawCMS() with those choices, which is the function wrapper from 
+#    `retrieveCMShospitalAPI.R`. This is the API caller. 
+#### Returns a reactive dataset, `cmsData`, usable downstream
+#### Provides user with the option to download a .Rdata file for other use 
+
+## -------------------------------------------------------------------------- ##
+
+dataSelectionServer <- function(id, datadir) {
   
   moduleServer(id, function(input, output, session) {
     
@@ -56,6 +72,7 @@ dataSelectionServer <- function(id, demo1) {
             ## selection for whether to save as .Rdata as well
             cmsData_loaded <- rawCMS(
               datasetNames = selected,
+              odir = datadir,
               quietly = FALSE,
               saveRdata = isTRUE(input$saveRdata),
               ## Progress bar stats from rawCMS()

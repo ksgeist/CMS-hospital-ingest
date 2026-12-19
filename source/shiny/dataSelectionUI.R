@@ -1,5 +1,20 @@
+## -------------------------------------------------------------------------- ##
+## Author:     K.S. Geist
+## Date:       17 December 2026
+## Purpose:    User interface (frontend) script for the data selection module
+## TO RUN:
+#### REQUIRES `App.R`: shinyApp(ui = ui, server = server)
 
-dataSelectionUI <- function(id) {
+## DEVELOPER NOTES:
+#### Creates a dropdown for user input selection of CMS datasets from a 
+#    predefined set available
+#### Creates a check box for users to select an option to download a .Rdata file 
+#### Provides help messages
+#### Creates an action button to begin the API retrieval
+
+## -------------------------------------------------------------------------- ##
+
+dataSelectionUI <- function(id, datadir) {
   
   ns <- NS(id)
   
@@ -48,7 +63,7 @@ dataSelectionUI <- function(id) {
     ## Creates the retrieve data button to launch rawCMS()
     actionButton(
       inputId = ns("retrieve"),
-      label = "Retrieve Selected Datasets",
+      label = "Begin API Retrieval",
       icon = icon("download"),
       class = "btn-primary"
     ),

@@ -170,15 +170,15 @@ loadCMS <- function(cmsInherit = NULL,
         cmsData <- list()
         
         ## Grab just the hospital-level files:
-        files <- list.files(path = filepath, pattern = ".csv")
+        files <- list.files(path = cmsDir, pattern = ".csv")
         ## Turn them into a dataframe for easier filtering
         files <- data.frame(file = files) %>% 
           ## Then filter out non-dataset files that could be in the directory
           filter(file != "cms-retrieval-manifest.csv", file != "full-CMS-catalog.csv")
         
         ## ERROR HANDLING: if the .csv files are missing then throw an exception and exit
-        if (!length(files)) {
-          stop("No CMS CSV files found in: ", filepath)
+        if (nrow(files) == 0L) {
+          stop("No CMS CSV files found in: ", cmsDir)
         }
         
         ## Iterate over the hospital-level files and read each one, naming 
@@ -193,7 +193,7 @@ loadCMS <- function(cmsInherit = NULL,
             ## First grab the header names
             headers <- names(suppressWarnings( ## warning suppressed because we don't need alerts here
               read_csv(
-                paste0(filepath, "/", files$file[f]),
+                paste0(cmsDir, "/", files$file[f]),
                 n_max = 0,  ## only grab the headers
                 show_col_types = FALSE
               )))
@@ -209,7 +209,7 @@ loadCMS <- function(cmsInherit = NULL,
             
             ## Read in the data
             dat <- read_csv(
-              paste0(filepath, "/", files$file[f]),
+              paste0(cmsDir, "/", files$file[f]),
               show_col_types = FALSE,
               ## HOT FIX of the "N/A" characters that were problematic
               na = cmsMissings,
@@ -254,10 +254,6 @@ loadCMS <- function(cmsInherit = NULL,
                        if_else(!is.na(.x) & str_to_lower(str_trim(.x)) %in% missingValues,
                           NA_character_, .x) } )))
     
-    ## Drop the cols2drop
-    # cmsData <- cmsData %>% select(-any_of(cols2drop))
-    cmsData <- map(cmsData, ~ .x %>% select(-any_of(cols2drop)))
-    
     ## Further standardize the names of the datasets in the list (so they are 
     ## the same whichever ingestion path used)
     names(cmsData) <- names(cmsData) %>%
@@ -268,6 +264,8 @@ loadCMS <- function(cmsInherit = NULL,
     ## geo fields:
     cmsData <- imap(cmsData, function(dat, df) { ## using index map so it applies to
       ## both each element in the list as well as the position of the list (for surgical replacement)
+      
+      ## Drop the cols2drop
       dat <- dat %>%
         select(-any_of(cols2drop))
       
@@ -625,18 +623,18 @@ cleanReadmissions <- function(data,
   ## data:               dataset to process
   ## id:                 facility identifier (allows for flexible naming)
   ## condition:          readmissions condition(s); options include:
-  ##                     PN, COPD, KNEE, HF, CABG, AMI; combinations can be given as vector
+  ##                     PN, COPD, HIP-KNEE, HF, CABG, AMI; combinations can be given as vector
   ## numericsCols:       columns that may need to be converted from character after
   ##                     removal of suppression values
   ## keepAllConditions:  retains all conditions
   # -------------------------------------------- #
   
   ## Warn the user that they have chosen more than one condition
-  if(length(condition) > 1) {
-    warning("You have selected more than one condition. Do you wish to proceed?\n")
-  } else {
-    cat("\nProcessing readmissions data for", condition, "...\n")
-  }
+  # if(length(condition) > 1) {
+  #   warning("You have selected more than one condition. Do you wish to proceed?\n")
+  # } else {
+  #   cat("\nProcessing readmissions data for", condition, "...\n")
+  # }
   
   ## Call cleanCMS on the readmissions dataset
   dat <- cleanCMS(data)
@@ -1143,35 +1141,13 @@ demo1_config <- list(
   fields = list()
 )
 
-
-
-# WRAPPER ---------------------------------------------------------------------
-# tidyNjoin <- function(importCSV = NULL,
-#                       cmsDataInherit = NULL,
-#                       quietly = FALSE) {
-  
-  # --- Arguments ------------------------------ #
-  ## importCSV:      logical as to whether to import CSV files or not
-  ## cmsDataInherit: logical as to whether to use LIST item inherited directly 
-  ##                 from retrieveCMShospitalAPI.R
-  ## quietly:        logical as to whether to run quietly (no output)
-  # -------------------------------------------- #
-  
-  ## ERROR HANDLING:
-  # if(is.null(importCSV) || is.null(cmsDataInherit)) {
-  #   stop("You must supply both CMS load arguments, `importCSV` and `cmsDataInherit`.")
-  # } 
-  
+## ONLY USING FOR MODULAR TESTING
 #   quietly <- F
 # 
 #   ## Load data or inherit cmsData ---------------------------------------------
-#   cmsData <- loadCMS(importCSV = T, 
-#                       cmsDataInherit = F, 
-#                       quietly = F)
-# 
-#   ## Assign to global environment
-#   # assign("cmsData", cmsData, envir = .GlobalEnv)
-#   
+#   cmsData <- loadCMS(cmsInherit = cmsData,
+#                     cmsDir = file.path(getwd(), "rawHospitalCMS_files"),
+#                     quietly = FALSE)
 #   
 #   ## Call cmsClean on the data -----------------------------------------------
 #   ## Now call cmsClean, which also does the footnote tidying and corrections:
@@ -1182,30 +1158,16 @@ demo1_config <- list(
 #       "Cleaned ", length(cmsClean), " CMS datasets."
 #     )
 #   }
-#   
+# 
 #   ## Expose available measures to user for selection -------------------------
 #   availableMeasures <- getAvailableMeasures(dataList = cmsClean)
-#   ## Assign to global environment
-#   # assign("availableMeasures", availableMeasures, envir = .GlobalEnv)
 #   
-#   ## Retain desired columns --------------------------------------------------
-#   # dat <-  cleanCMS(data) %>% 
-#   #   select(-any_of(cols2drop)) %>%
-#   #   ## Ensure that facility id is always character
-#   #   mutate(
-#   #     across(all_of(id), as.character),
-#   #     ## And same for the measure columns
-#   #     across(all_of(measureColumn), as.character)
-#   #   )
-#   # 
-#   
-# 
 #   ## Pivot the long-format tables --------------------------------------------
-#   
+# 
 #   ## Identify the long-format candidates
 #   longCandidates <- idLongTables(cmsClean)
 #   ## Ideally - we'd need a way to override this and add to this list from UI
-#   
+# 
 #   ## Now loop through each of these (1) pivot the long-form tables then (2)
 #   ## surgically replace them in the cmsClean dataset list
 #   for(d in seq_along(longCandidates)) {
@@ -1218,35 +1180,27 @@ demo1_config <- list(
 #       cmsClean[[longCandidates[d]]] <- new
 #   }
 # 
-# 
 #   ## Drop high missingness/low variance columns ------------------------------
-#   cmsCleanMore <- map(cmsClean, 
+#   cmsCleanMore <- map(cmsClean,
 #                       removeHiMissingness_LoVariance,maxMissing = 0.6)
 # 
 #   ## Separate cleaned datasets from screening reports
 #   cmsClean <- map(cmsCleanMore, "data")
 #   cmsScreening <- map(cmsCleanMore, "screening")
-#   
+# 
 #   ## Expose available fields to user for selection ---------------------------
 #   availableFields <- getAvailableFields(dataList = cmsClean)
 # 
-#   # return(cmsClean)
-# # }
+#   ## Need to go back to Demo 1; some of these have changed, etc. 
+#   datList <- list("hospital_general_information",
+#                   "healthcare_associated_infections_hospital",
+#                   "outpatient_imaging_efficiency_hospital",
+#                   "complications_and_deaths_hospital",
+#                   "medicare_spending_per_beneficiary_hospital",
+#                   "timely_and_effective_care_hospital",
+#                   "unplanned_hospital_visits_hospital",
+#                   "patient_survey_hcahps_hospital")
 # 
-# # cmsClean <- tidyNjoin(importCSV = T, cmsDataInherit = F, quietly = F)
-# 
-# cmsCleanMore$data
-
+# names(cmsClean)
 
 # source("cleanJoinCMS.R")
-
-# measures = c(
-#   "Death rate for pneumonia patients",
-#   "Perioperative pulmonary embolism or deep vein thrombosis rate", 
-#   "Diagnostic ability of hospital",
-#   "CMS Medicare PSI 90: Patient safety and adverse events composite", 
-#   "General hospital safety",
-#   "Complications_and_Deaths", 
-#   "Postoperative respiratory failure rate", 
-#   "General ability for respiratory diagnostics")
-
